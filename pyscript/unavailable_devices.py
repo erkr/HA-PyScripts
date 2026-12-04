@@ -64,7 +64,7 @@ fields:
              multiple: false
 """
      if device_id in ignore_devices:
-         return {"result": "device in ignored devices list" }
+         return {"result": " device in ignored devices list" }
 
      er = erm.async_get(hass)
      dr = drm.async_get(hass)
@@ -79,7 +79,7 @@ fields:
              manufacturer = d.manufacturer
              model = d.model
              area = d.area_id or ""
-             entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+             entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
              if entry is not None: 
                  integration = entry.domain 
              device_info = {
@@ -135,7 +135,7 @@ def device_availability_checker():
          
          # update some stats in case we provide a summary
          integration="unknown"
-         entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+         entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
          if entry is not None: 
              integration = entry.domain 
          devices_per_integration[integration] = devices_per_integration.get(integration, 0) + 1
@@ -173,7 +173,7 @@ def device_availability_checker():
          model = d.model
          area = d.area_id or ""
          integration="unknown"
-         entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+         entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
          if entry is not None: 
              integration = entry.domain 
          to_be_expected = bool(k in expected_devices) 
@@ -251,7 +251,7 @@ fields:
     dr = drm.async_get(hass)
     d = dr.async_get(device_id)
     integration="unknown"
-    entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+    entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
     if entry is not None: 
         integration = entry.domain 
         return {"success":True, "result": integration } 
@@ -276,7 +276,7 @@ def devices_with_added_entities_test():
             continue
          
         integration="unknown"
-        entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+        entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
         if entry is not None: 
             integration = entry.domain 
             
@@ -308,7 +308,7 @@ def devices_without_integration_test():
         if d.disabled_by:
             continue
          
-        entry = hass.config_entries.async_get_entry(entry_id=d.primary_config_entry)
+        entry = hass.config_entries.async_get_entry(entry_id=d.config_entry_id)
         if entry is None: 
             name = d.name if d.name_by_user is None else d.name_by_user
             devices[d.id] = {
@@ -317,4 +317,46 @@ def devices_without_integration_test():
     if devices:
         return { "result": "devices without integration found", "devices": devices}
     return { "result": "OK" }
+
+@service(supports_response="only")
+def list_child_devices():
+    dr = drm.async_get(hass)
+
+
+    # Iterate over all devices and check whether they are owned by an integration
+    child_devices = {}
+    for d in dr.child_devices:
+        if d.disabled_by:
+            continue
+        name = d.name if d.name_by_user is None else d.name_by_user
+        child_devices[d.id] = {
+                  "name": name,
+                  "parent": d.parent_device_id
+                 }
+    return { "result": "OK", "child_devices": child_devices}
+
+
+@service(supports_response="only")
+def list_devices():
+    dr = drm.async_get(hass)
+
+    # Iterate over all main devices and lookup their childs
+    devices = {}
+    for d in dr.devices:
+        if d.disabled_by:
+            continue
+        name = d.name if d.name_by_user is None else d.name_by_user
+        devices[d.id] = {
+                  "name": name,
+                  "childs": []
+                 }
+    # and lookup their childs
+    for c in dr.child_devices:
+        if c.disabled_by:
+            continue
+        name = c.name if c.name_by_user is None else c.name_by_user
+        devices[c.parent_device_id]['childs']+=[{"id": c.parent_device_id, "name": name }]
+
+    return { "result": "OK", "main_devices": devices}
+
 
