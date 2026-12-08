@@ -323,7 +323,7 @@ def list_child_devices():
     dr = drm.async_get(hass)
 
 
-    # Iterate over all devices and check whether they are owned by an integration
+    # Iterate over all enabled child devices 
     child_devices = {}
     for d in dr.child_devices:
         if d.disabled_by:
@@ -339,12 +339,17 @@ def list_child_devices():
 @service(supports_response="only")
 def list_devices():
     dr = drm.async_get(hass)
-
-    # Iterate over all main devices and lookup their childs
+    enabled_main = 0
+    enabled_child = 0
+    disabled_main = 0
+    disabled_child = 0
+    # Iterate over all enabled main devices and lookup their enabled childs
     devices = {}
     for d in dr.devices:
         if d.disabled_by:
+            disabled_main += 1
             continue
+        enabled_main += 1
         name = d.name if d.name_by_user is None else d.name_by_user
         devices[d.id] = {
                   "name": name,
@@ -353,10 +358,16 @@ def list_devices():
     # and lookup their childs
     for c in dr.child_devices:
         if c.disabled_by:
+            disabled_child += 1
             continue
+        enabled_child += 1
         name = c.name if c.name_by_user is None else c.name_by_user
-        devices[c.parent_device_id]['childs']+=[{"id": c.parent_device_id, "name": name }]
+        devices[c.parent_device_id]['childs']+=[{"id": c.id, "name": name }]
 
-    return { "result": "OK", "main_devices": devices}
+    return { "result": "OK", 
+             "statistics": { "main_enabled": enabled_main, "main_disabled": disabled_main, "child_enabled": enabled_child, "child_disabled": disabled_child},
+             "enabled_devices": devices }
+
+
 
 
